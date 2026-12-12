@@ -132,10 +132,17 @@ h1 em, h2 em { font-style: italic; color: var(--white); }
 .legend li::before { content: ""; width: 11px; height: 11px; border-radius: 3px; background: var(--c); }
 .scrollhint {
   position: absolute; left: 0; right: 0; bottom: 28px; text-align: center;
-  font-family: var(--caps); font-weight: 600; font-size: 11px;
+  font-family: var(--caps); font-weight: 600; font-size: 9px;
   text-transform: uppercase; letter-spacing: 0.24em; color: var(--on-sky);
   opacity: calc(1 - var(--p) * 3);
 }
+/* the arrow sits under the word and bobs gently */
+.scrollhint .arrow {
+  display: block; margin-top: 6px; font-family: var(--body); font-size: 13px; letter-spacing: 0;
+  animation: hint-bob 1.8s ease-in-out infinite;
+}
+@keyframes hint-bob { 50% { transform: translateY(5px); } }
+@media (prefers-reduced-motion: reduce) { .scrollhint .arrow { animation: none; } }
 
 /* ---------- sections ---------- */
 .block {

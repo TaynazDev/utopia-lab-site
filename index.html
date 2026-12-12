@@ -68,9 +68,6 @@
         </g>
       </svg>
     </h1>
-    <div class="cta" data-speed="0.12">
-      <a class="btn btn-primary" href="https://github.com/TaynazDev/utopia-lab">Follow the build</a>
-    </div>
     <ul class="legend" data-speed="0.4" aria-label="Layers the app separates">
       <li style="--c:#0f2742">808 / bass</li>
       <li style="--c:#ffffff">Synth leads</li>
@@ -78,7 +75,7 @@
       <li style="--c:#d9b35a">Vocals</li>
       <li style="--c:#fff3d6">Drums</li>
     </ul>
-    <p class="scrollhint" data-speed="0.7">Move &middot; click &middot; scroll</p>
+    <p class="scrollhint" data-speed="0.7">Scroll<span class="arrow" aria-hidden="true">&darr;</span></p>
   </section>
 
   <section id="how" class="block">
@@ -841,23 +838,35 @@ const hscroll = (() => {
 const main = document.querySelector('main');
 const travel = (() => {
   if (reduce) return null;
-  const DURATION = 2200; // ms per trip between sections
+  const FIRST = 2200;      // ms for a fresh trip between sections
+  const FASTEST = 1200;    // chained trips speed up to this
+  const CHAIN_AT = 0.72;   // how far through a trip the next one can take over
   const sections = [...document.querySelectorAll('main > section')];
   const maxScroll = () => document.documentElement.scrollHeight - innerHeight;
   const stops = () => sections.map((s) => s.offsetTop + main.offsetTop);
+  const clampY = (y) => Math.max(0, Math.min(y, maxScroll()));
   const easeInOut = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
-  let anim = null, quietUntil = 0, acc = 0;
 
-  const go = (y) => {
-    const to = Math.max(0, Math.min(y, maxScroll()));
-    if (Math.abs(to - scrollY) < 2) return;
-    anim = { from: scrollY, to, t0: performance.now() };
-    // trips take the transitions in turn: cylinder first, then the diagonal cylinder, then the porthole
-    tripMode = tripCount++ % 3;
+  // anim: a trip from a to b over T ms. A fresh trip eases in and out; a chained or reversed trip
+  // starts at the speed you were already moving (m0, a cubic hermite curve), so there's no stop between them
+  let anim = null, quietUntil = 0, acc = 0;
+  // the last time you were actively scrolling, and which way (a fading trackpad momentum tail doesn't count)
+  let intentDir = 0, intentT = -1e9, lastMag = 0, lastT = 0;
+
+  const pos = (an, u) => {
+    if (an.m0 === null) return an.a + (an.b - an.a) * easeInOut(u);
+    const u2 = u * u, u3 = u2 * u;
+    return an.a * (2 * u3 - 3 * u2 + 1) + an.m0 * (u3 - 2 * u2 + u) + an.b * (-2 * u3 + 3 * u2);
   };
-  // where to go next from here; null = let the page scroll normally (reading a tall section)
-  const nextStop = (dir) => {
-    const list = stops(), y = scrollY;
+  const progress = (now) => Math.min(1, (now - anim.t0) / anim.T);
+  const velocity = (now) => {   // px per ms right now
+    const u = progress(now), e = 0.002;
+    return (pos(anim, Math.min(1, u + e)) - pos(anim, Math.max(0, u - e))) / ((Math.min(1, u + e) - Math.max(0, u - e)) * anim.T);
+  };
+
+  // where to go next from y; null = let the page scroll normally (reading a tall section)
+  const nextFrom = (y, dir) => {
+    const list = stops();
     let i = 0;
     list.forEach((top, k) => { if (top <= y + 2) i = k; });
     const bottom = list[i] + sections[i].offsetHeight;
@@ -869,16 +878,45 @@ const travel = (() => {
       : (i > 0 ? Math.max(list[i - 1], list[i - 1] + sections[i - 1].offsetHeight - innerHeight) : 0);
   };
 
+  // a fresh trip: new transition, full length
+  const go = (y) => {
+    const to = clampY(y);
+    if (Math.abs(to - scrollY) < 2) return;
+    anim = { a: scrollY, b: to, m0: null, T: FIRST, t0: performance.now(), dir: Math.sign(to - scrollY), origin: scrollY };
+    // trips take the transitions in turn: cylinder first, then the diagonal cylinder, then the porthole
+    tripMode = tripCount++ % 3;
+  };
+  // carry on (or turn around) from mid-trip without stopping; keeps the same transition so it flows
+  const redirect = (to, T, origin, now) => {
+    const v = velocity(now), a = scrollY;
+    anim = { a, b: clampY(to), m0: v * T, T, t0: now, dir: Math.sign(clampY(to) - a), origin };
+  };
+
+  const isPush = (mag, now) => {
+    // a real push: bigger than the last event, a steady mouse-wheel tick, or after a pause.
+    // trackpad momentum only ever fades, so it never counts
+    const push = mag > lastMag + 0.5 || (mag >= lastMag && mag >= 40) || now - lastT > 90;
+    lastMag = mag; lastT = now;
+    return push && mag > 2;
+  };
+
   addEventListener('wheel', (e) => {
     const now = performance.now();
-    if (anim) { e.preventDefault(); return; }
-    // swallow leftover trackpad momentum after a trip until the gesture pauses
-    if (now < quietUntil) { e.preventDefault(); quietUntil = now + 180; return; }
     const dir = Math.sign(e.deltaY);
+    const push = dir !== 0 && isPush(Math.abs(e.deltaY), now);
+    if (push) { intentDir = dir; intentT = now; }
+    if (anim) {
+      e.preventDefault();
+      // scrolling the other way mid-trip turns around and glides back
+      if (push && dir === -anim.dir) redirect(anim.origin, 1600, anim.b, now);
+      return;
+    }
     if (!dir) return;
-    const target = nextStop(dir);
+    const target = nextFrom(scrollY, dir);
     if (target === null) { acc = 0; return; }
     e.preventDefault();
+    // right after landing, a fading momentum tail is swallowed; a new push goes straight on
+    if (now < quietUntil && !push) { quietUntil = now + 180; return; }
     acc += e.deltaY;
     if (Math.abs(acc) < 25) return;
     acc = 0;
@@ -886,10 +924,16 @@ const travel = (() => {
   }, { passive: false });
 
   addEventListener('keydown', (e) => {
-    if (anim) { if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' '].includes(e.key)) e.preventDefault(); return; }
     const dir = ['ArrowDown', 'PageDown', ' '].includes(e.key) ? 1 : ['ArrowUp', 'PageUp'].includes(e.key) ? -1 : 0;
     if (!dir || e.target.closest('input, textarea, [contenteditable]')) return;
-    const target = nextStop(dir);
+    const now = performance.now();
+    if (anim) {
+      e.preventDefault();
+      intentDir = dir; intentT = now;                       // holding a key keeps the trips going
+      if (dir === -anim.dir) redirect(anim.origin, 1600, anim.b, now);
+      return;
+    }
+    const target = nextFrom(scrollY, dir);
     if (target === null) return;
     e.preventDefault();
     go(target);
@@ -908,10 +952,18 @@ const travel = (() => {
   // returns how far through the current trip we are (0..1), or -1 when not travelling
   return (now) => {
     if (!anim) return -1;
-    const k = Math.min(1, (now - anim.t0) / DURATION);
-    scrollTo({ top: anim.from + (anim.to - anim.from) * easeInOut(k), behavior: 'instant' });
-    if (k >= 1) { anim = null; quietUntil = now + 250; }
-    return k;
+    let u = progress(now);
+    // still scrolling the same way near the end of a trip: flow straight into the next one, a bit quicker
+    if (u >= CHAIN_AT && intentDir === anim.dir && now - intentT < 250) {
+      const next = nextFrom(anim.b, anim.dir);
+      if (next !== null && Math.abs(clampY(next) - anim.b) > 2) {
+        redirect(next, Math.max(FASTEST, anim.T * 0.8), anim.b, now);
+        u = 0;
+      }
+    }
+    scrollTo({ top: pos(anim, u), behavior: 'instant' });
+    if (u >= 1) { anim = null; quietUntil = now + 250; }
+    return u;
   };
 })();
 
