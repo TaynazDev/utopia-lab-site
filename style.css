@@ -60,13 +60,28 @@ main, footer { position: relative; z-index: 2; }
 main { will-change: transform; }
 
 /* ---------- nav ---------- */
+/* glass nav: wide and clear at the top of the page, then it shrinks into a floating frosted pill */
 .nav {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+  --navw: 100vw;
+  position: fixed; top: 0; left: calc((100vw - var(--navw)) / 2); width: var(--navw); z-index: 10;
   display: flex; align-items: center; justify-content: space-between;
-  padding: 16px clamp(20px, 4vw, 48px);
-  background: rgba(111, 163, 216, 0.72);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  padding: 18px clamp(20px, 4vw, 48px);
+  border-radius: 0;
+  background: rgba(255, 255, 255, 0);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0), 0 0 0 rgba(13, 34, 64, 0);
+  backdrop-filter: blur(0) saturate(1);
+  -webkit-backdrop-filter: blur(0) saturate(1);
+  transition: top 0.6s cubic-bezier(.2,.8,.2,1), left 0.6s cubic-bezier(.2,.8,.2,1), width 0.6s cubic-bezier(.2,.8,.2,1),
+    padding 0.6s cubic-bezier(.2,.8,.2,1), border-radius 0.6s, background-color 0.6s, box-shadow 0.6s,
+    backdrop-filter 0.6s, -webkit-backdrop-filter 0.6s;
+}
+.nav.pill {
+  --navw: min(calc(100vw - 32px), 960px);
+  top: 14px; padding: 10px 12px 10px 26px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), 0 18px 40px -18px rgba(13, 34, 64, 0.45);
+  backdrop-filter: blur(18px) saturate(1.6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
 }
 .brand { font-family: var(--title); font-weight: 600; font-size: 26px; letter-spacing: 0.01em; }
 .brand span { font-style: italic; color: var(--white); }
@@ -94,6 +109,7 @@ main { will-change: transform; }
 
 /* ---------- hero ---------- */
 .hero {
+  position: relative;
   min-height: 100vh;
   display: flex; flex-direction: column; justify-content: center;
   padding: 120px clamp(20px, 6vw, 96px) 80px;
@@ -233,6 +249,25 @@ figcaption {
 .final h2, .final .body { margin-left: auto; margin-right: auto; }
 .final .cta { justify-content: center; }
 
+/* parallax hero layers sit above the blobs */
+.hero > :not(.blobs) { position: relative; z-index: 1; will-change: transform; }
+/* liquid blobs: solid ivory, melted together by the svg goo filter */
+.blobs {
+  position: absolute; z-index: 0; right: clamp(-60px, 2vw, 60px); top: 50%;
+  width: min(48vw, 640px); height: min(48vw, 640px); margin-top: calc(min(48vw, 640px) / -2);
+  opacity: 0.9; pointer-events: none; will-change: transform;
+}
+
+/* horizontal scroll: a tall track, a pinned full-height screen, and a row that slides sideways */
+.hscroll { height: 320vh; max-width: none; padding: 0; }
+.hs-pin { position: sticky; top: 0; height: 100vh; overflow: hidden; display: flex; align-items: center; }
+.hs-row {
+  display: flex; flex-wrap: nowrap; align-items: center; gap: clamp(24px, 4vw, 60px);
+  padding: 0 clamp(20px, 8vw, 140px); will-change: transform;
+}
+.hs-intro { flex: 0 0 auto; width: min(80vw, 440px); }
+.hs-row .shot { flex: 0 0 auto; width: min(78vw, 640px); }
+
 /* spinning type drum: letters set around a cylinder that turns slowly */
 .drum {
   --r: 150px;
@@ -282,6 +317,8 @@ footer {
   .split, .split.flip { grid-template-columns: 1fr; }
   .split.flip .shot { order: 2; }
   .hero { padding-top: 100px; }
+  .blobs { width: 90vw; height: 90vw; margin-top: -45vw; right: -25vw; opacity: 0.55; }
+  .nav.pill { padding-left: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
