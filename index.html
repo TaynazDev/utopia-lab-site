@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>utopia.lab — take the track apart</title>
+<meta name="description" content="utopia.lab is an open-source tool that breaks down synth- and 808-heavy music into stems, MIDI and mix clues so you can learn how it was made and build your own sound.">
+<meta name="theme-color" content="#6fa3d8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%236fa3d8'/%3E%3Cpath d='M8 36c6-20 10-20 16 0s10 20 16 0 10-20 16 0' fill='none' stroke='%23ffffff' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<!-- backdrop: one WebGL canvas draws sky, clouds, ribbons, waveforms and notes, then
+     zooms, curves (inside-of-a-ring), motion-blurs and sharpens them; CCTV lines sit on top -->
+<div class="backdrop" aria-hidden="true">
+  <canvas id="scene"></canvas>
+  <div class="scanlines"></div>
+  <div class="roll"></div>
+</div>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="nav">
+  <a class="brand" href="#top">utopia<span>.lab</span></a>
+  <nav aria-label="Main">
+    <a href="#how">How it works</a>
+    <a href="#features">Features</a>
+    <a href="#vital">Vital</a>
+    <a href="#claude">Claude</a>
+    <a href="#roadmap">Roadmap</a>
+    <a class="btn btn-sm" href="https://github.com/TaynazDev/utopia-lab">GitHub</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <h1>Take the track <em>apart.</em></h1>
+    <div class="cta">
+      <a class="btn btn-primary" href="https://github.com/TaynazDev/utopia-lab">Follow the build</a>
+    </div>
+    <ul class="legend" aria-label="Layers the app separates">
+      <li style="--c:#0f2742">808 / bass</li>
+      <li style="--c:#ffffff">Synth leads</li>
+      <li style="--c:#2a6fc9">Hi-hats</li>
+      <li style="--c:#d9b35a">Vocals</li>
+      <li style="--c:#fff3d6">Drums</li>
+    </ul>
+    <p class="scrollhint">Move &middot; click &middot; scroll</p>
+  </section>
+
+  <section id="how" class="block">
+    <p class="eyebrow">How it works</p>
+    <h2>From finished song to something you can rebuild.</h2>
+    <ol class="steps">
+      <li class="tilt reveal"><span>I</span><h3>Drop in a track</h3><p>Drag in any song you want to learn from. Everything runs offline on your Mac.</p></li>
+      <li class="tilt reveal"><span>II</span><h3>Split it</h3><p>Separate vocals, drums, bass and everything else, then look at each part on its own.</p></li>
+      <li class="tilt reveal"><span>III</span><h3>Read the clues</h3><p>Tempo, key, chords, the 808 note line, drum grid, loudness, stereo width and saturation.</p></li>
+      <li class="tilt reveal"><span>IV</span><h3>Build your own</h3><p>Export MIDI, get a sound recipe, and start a Vital preset to make something that is yours.</p></li>
+    </ol>
+  </section>
+
+  <section id="features" class="block">
+    <p class="eyebrow">Features</p>
+    <h2>Built for the sounds you can't quite figure out.</h2>
+    <div class="grid">
+      <article class="card tilt reveal" tabindex="0" role="button" aria-pressed="false" aria-label="Stem separation, flip for details">
+        <div class="card-inner">
+          <div class="face front"><em>Planned</em><h3>Stem separation</h3><p>Vocals, drums, bass and other, split locally with no upload.</p><span class="flip-hint">Tap to flip</span></div>
+          <div class="face back"><h3>Under the hood</h3><p>An AI separation model will run on your Mac&rsquo;s own chip. Solo the 808 or mute the vocals to hear what&rsquo;s underneath.</p></div>
+        </div>
+      </article>
+      <article class="card tilt reveal" tabindex="0" role="button" aria-pressed="false" aria-label="Tempo, key and chords, flip for details">
+        <div class="card-inner">
+          <div class="face front"><em>Planned</em><h3>Tempo, key &amp; chords</h3><p>Handles half-time and double-time trap tempos so the numbers make sense.</p><span class="flip-hint">Tap to flip</span></div>
+          <div class="face back"><h3>Under the hood</h3><p>It will check the tempo against the drum pattern, so a 140 BPM trap beat isn&rsquo;t read as 70.</p></div>
+        </div>
+      </article>
+      <article class="card tilt reveal" tabindex="0" role="button" aria-pressed="false" aria-label="808 and bass to MIDI, flip for details">
+        <div class="card-inner">
+          <div class="face front"><em>Planned</em><h3>808 &amp; bass to MIDI</h3><p>Follow the sub's pitch and glides and drop the notes straight into REAPER.</p><span class="flip-hint">Tap to flip</span></div>
+          <div class="face back"><h3>Under the hood</h3><p>Pitch tracked moment by moment, slides included, written as MIDI you can play on your own 808.</p></div>
+        </div>
+      </article>
+      <article class="card tilt reveal" tabindex="0" role="button" aria-pressed="false" aria-label="Drum pattern grid, flip for details">
+        <div class="card-inner">
+          <div class="face front"><em>Planned</em><h3>Drum pattern grid</h3><p>Kicks, snares and rolling hi-hats laid out as an editable MIDI pattern.</p><span class="flip-hint">Tap to flip</span></div>
+          <div class="face back"><h3>Under the hood</h3><p>Every hit found and snapped to the grid, keeping the triplet hi-hat rolls intact.</p></div>
+        </div>
+      </article>
+      <article class="card tilt reveal" tabindex="0" role="button" aria-pressed="false" aria-label="Mix and sound analysis, flip for details">
+        <div class="card-inner">
+          <div class="face front"><em>Planned</em><h3>Mix &amp; sound analysis</h3><p>Loudness, stereo width, frequency balance, sidechain pumping and distortion.</p><span class="flip-hint">Tap to flip</span></div>
+          <div class="face back"><h3>Under the hood</h3><p>Compare your own mix against the reference, number by number.</p></div>
+        </div>
+      </article>
+      <article class="card tilt reveal" tabindex="0" role="button" aria-pressed="false" aria-label="Learning mode, flip for details">
+        <div class="card-inner">
+          <div class="face front"><em>Planned</em><h3>Learning mode</h3><p>Plain-language explanations like &ldquo;detuned saw lead with a slow filter sweep.&rdquo;</p><span class="flip-hint">Tap to flip</span></div>
+          <div class="face back"><h3>Under the hood</h3><p>Every number comes with a note on what it means and how to get it in your own track.</p></div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="block">
+    <p class="eyebrow">In action</p>
+    <h2>See it working.</h2>
+    <div class="shots">
+      <figure class="shot tilt reveal">
+        <div class="frame"><img src="assets/shot-analysis.png" alt="utopia.lab analysis report" loading="lazy" onerror="this.remove()"><span class="ph">App screenshot<br><small>assets/shot-analysis.png</small></span></div>
+        <figcaption>Track breakdown</figcaption>
+      </figure>
+      <figure class="shot tilt reveal">
+        <div class="frame"><img src="assets/shot-reaper.png" alt="utopia.lab window inside REAPER" loading="lazy" onerror="this.remove()"><span class="ph">REAPER window<br><small>assets/shot-reaper.png</small></span></div>
+        <figcaption>Inside REAPER</figcaption>
+      </figure>
+      <figure class="shot tilt reveal">
+        <div class="frame"><img src="assets/shot-vital.png" alt="Vital preset generated by utopia.lab" loading="lazy" onerror="this.remove()"><span class="ph">Vital preset<br><small>assets/shot-vital.png</small></span></div>
+        <figcaption>Generated Vital preset</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="vital" class="block split">
+    <div>
+      <p class="eyebrow">Works with Vital</p>
+      <h2>Start from the sound, not a blank patch.</h2>
+      <p class="body">Vital presets are plain text under the hood, so utopia.lab can write one that approximates the synth it hears: oscillator shape, detune, filter and effects. It&rsquo;s a starting point to tweak, not an exact copy.</p>
+    </div>
+    <div class="shot tilt reveal">
+      <div class="frame"><img src="assets/shot-vital-large.png" alt="Vital synth with a utopia.lab preset" loading="lazy" onerror="this.remove()"><span class="ph">Vital + utopia.lab<br><small>assets/shot-vital-large.png</small></span></div>
+    </div>
+  </section>
+
+  <section id="claude" class="block split flip">
+    <div class="shot tilt reveal">
+      <div class="frame"><img src="assets/shot-claude.png" alt="Asking Claude about a breakdown" loading="lazy" onerror="this.remove()"><span class="ph">Claude connection<br><small>assets/shot-claude.png</small></span></div>
+    </div>
+    <div>
+      <p class="eyebrow">Offline first, online when you want help</p>
+      <h2>Ask Claude about your breakdown.</h2>
+      <p class="body">The core analysis never leaves your Mac. When you want direction, connect Claude to get tips, sound-design recipes and &ldquo;make something in this style&rdquo; ideas based on the real numbers from your track.</p>
+    </div>
+  </section>
+
+  <section id="roadmap" class="block">
+    <p class="eyebrow">Roadmap</p>
+    <h2>Where it&rsquo;s going.</h2>
+    <ol class="steps roadmap">
+      <li class="tilt reveal"><b>Phase I</b><h3>Analysis engine</h3><p>Stems, tempo, key, drum and 808 MIDI, and a full breakdown report.</p></li>
+      <li class="tilt reveal"><b>Phase II</b><h3>REAPER window &amp; Vital presets</h3><p>Load results straight onto tracks and start a Vital patch from what it hears.</p></li>
+      <li class="tilt reveal"><b>Phase III</b><h3>Standalone app &amp; Claude</h3><p>Drag in a song without opening a DAW, and ask Claude for tips based on your breakdown.</p></li>
+      <li class="tilt reveal future"><b>Future</b><h3>FL Studio plugin</h3><p>Take tracks apart right inside FL Studio, where you make your beats.</p></li>
+    </ol>
+  </section>
+
+  <section class="block final">
+    <p class="eyebrow">In development &middot; open source</p>
+    <h2>Open to everyone.</h2>
+    <p class="body">utopia.lab is MIT-licensed and built in public by Taynazdev, the artist behind utopia.wav.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="https://github.com/TaynazDev/utopia-lab">View on GitHub</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>&copy; 2026 utopia.lab / UTOPIAN MUSIC</span>
+</footer>
+
+<!-- smoke: A inverts (difference), B adds the sky blue back (plus-lighter): white <-> blue swap -->
+<canvas id="smokeA" class="smoke" aria-hidden="true"></canvas>
+<canvas id="smokeB" class="smoke" aria-hidden="true"></canvas>
+
+<script type="module">
+import * as THREE from 'three';
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const root = document.documentElement;
+const SKY_BLUE = '#6fa3d8';
+const TILE_H = 1100;
+
+/* ---------- sky: seamless cloud tile, drawn once into a canvas used as a WebGL texture ---------- */
+const cloudSvg = `<svg xmlns='http://www.w3.org/2000/svg' width='1800' height='${TILE_H}'>
+  <filter id='c' x='0' y='0' width='1' height='1'>
+    <feTurbulence type='fractalNoise' baseFrequency='0.0028 0.0075' numOctaves='6' seed='11' stitchTiles='stitch'/>
+    <feColorMatrix type='matrix' values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  3.2 0 0 0 -1.45'/>
+  </filter>
+  <rect width='1800' height='${TILE_H}' filter='url(#c)'/>
+</svg>`;
+const cloudCanvas = document.createElement('canvas');
+cloudCanvas.width = 1800; cloudCanvas.height = TILE_H;
+const cloudImg = new Image();
+const cloudsReady = new Promise((res) => {
+  cloudImg.onload = () => { cloudCanvas.getContext('2d').drawImage(cloudImg, 0, 0); res(); };
+  cloudImg.onerror = () => res();
+});
+cloudImg.src = 'data:image/svg+xml,' + encodeURIComponent(cloudSvg.replace(/\n\s*/g, ' '));
+// optional real photo: save one as assets/sky.jpg and it replaces the drawn clouds
+const photo = new Image();
+const photoReady = new Promise((res) => { photo.onload = () => res(true); photo.onerror = () => res(false); });
+photo.src = 'assets/sky.jpg';
+
+/* ---------- shared input state ---------- */
+const mouse = { x: 0, y: 0, tx: 0, ty: 0, power: 0, target: 0, px: -999, py: -999, vx: 0, vy: 0, speed: 0, inside: false };
+addEventListener('pointermove', (e) => {
+  mouse.vx = e.clientX - mouse.px; mouse.vy = e.clientY - mouse.py;
+  if (mouse.px < -900) { mouse.vx = 0; mouse.vy = 0; }
+  mouse.px = e.clientX; mouse.py = e.clientY;
+  mouse.speed = Math.min(60, Math.hypot(mouse.vx, mouse.vy));
+  mouse.tx = (e.clientX / innerWidth) * 2 - 1;
+  mouse.ty = (e.clientY / innerHeight) * 2 - 1;
+  mouse.target = 1; mouse.inside = true;
+}, { passive: true });
+document.addEventListener('pointerleave', () => { mouse.target = 0; mouse.inside = false; });
+
+let p = 0, pSmooth = 0;
+let lastY = scrollY, velS = 0, zoom = 0, zoomV = 0, lastBlur = -1;
+const ease = (x) => x * x * (3 - 2 * x);
+
+/* ---------- smoke grenade cursor ---------- */
+const smoke = (() => {
+  if (reduce) { document.querySelectorAll('.smoke').forEach((c) => c.remove()); return null; }
+  const A = document.getElementById('smokeA'), B = document.getElementById('smokeB');
+  const a = A.getContext('2d'), b = B.getContext('2d');
+  const size = () => { A.width = B.width = innerWidth; A.height = B.height = innerHeight; };
+  addEventListener('resize', size); size();
+  const sprite = document.createElement('canvas');
+  sprite.width = sprite.height = 128;
+  const s = sprite.getContext('2d');
+  const g = s.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.4, 'rgba(255,255,255,0.7)');
+  g.addColorStop(0.75, 'rgba(255,255,255,0.22)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  s.fillStyle = g; s.fillRect(0, 0, 128, 128);
+  const parts = [];
+  return (t) => {
+    if (mouse.inside) {
+      // wide, low smoke: big puffs that barely rise, barely spread and linger
+      const count = 1 + Math.floor(mouse.speed / 20);
+      for (let i = 0; i < count; i++) {
+        parts.push({
+          x: mouse.px + (Math.random() - 0.5) * 90, y: mouse.py + (Math.random() - 0.5) * 8,
+          vx: (Math.random() - 0.5) * 0.15 + mouse.vx * 0.02,
+          vy: -(0.35 + Math.random() * 0.45) + mouse.vy * 0.015,
+          r: 60 + Math.random() * 35, gr: 0.03 + Math.random() * 0.04,
+          age: 0, max: 420 + Math.random() * 240, seed: Math.random() * 100
+        });
+      }
+      if (parts.length > 700) parts.splice(0, parts.length - 700);
+    }
+    mouse.speed *= 0.9;
+    a.clearRect(0, 0, A.width, A.height);
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const q = parts[i];
+      q.age++;
+      if (q.age >= q.max) { parts.splice(i, 1); continue; }
+      q.vx += Math.sin(q.y * 0.01 + t * 0.8 + q.seed) * 0.01;
+      q.vy -= 0.0015;           // steady lift
+      q.vx *= 0.98; q.vy *= 0.985;
+      q.x += q.vx; q.y += q.vy; q.r += q.gr;
+      const life = q.age / q.max;
+      a.globalAlpha = Math.min(1, q.age / 10) * Math.pow(1 - life, 1.1) * 0.4;
+      a.drawImage(sprite, q.x - q.r, q.y - q.r, q.r * 2, q.r * 2);
+    }
+    a.globalAlpha = 1;
+    b.clearRect(0, 0, B.width, B.height);
+    b.globalCompositeOperation = 'source-over';
+    b.drawImage(A, 0, 0);
+    b.globalCompositeOperation = 'source-in';
+    b.fillStyle = SKY_BLUE;
+    b.fillRect(0, 0, B.width, B.height);
+    b.globalCompositeOperation = 'source-over';
+  };
+})();
+
+/* ---------- floating, tilting, flipping cards and photos ---------- */
+const tilts = [...document.querySelectorAll('.tilt')].map((el, i) => {
+  const st = { el, i, rx: 0, ry: 0, trx: 0, try: 0, lift: 0, hover: false };
+  el.addEventListener('pointerenter', () => { st.hover = true; el.classList.add('hovered'); });
+  el.addEventListener('pointermove', (e) => {
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    st.trx = -y * 14; st.try = x * 14;
+  });
+  el.addEventListener('pointerleave', () => { st.hover = false; st.trx = 0; st.try = 0; el.classList.remove('hovered'); });
+  return st;
+});
+document.querySelectorAll('.card').forEach((card) => {
+  const flip = () => {
+    const on = card.classList.toggle('flipped');
+    card.setAttribute('aria-pressed', String(on));
+  };
+  card.addEventListener('click', flip);
+  card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+});
+function updateTilts(t) {
+  for (const s of tilts) {
+    s.rx += (s.trx - s.rx) * 0.1;
+    s.ry += (s.try - s.ry) * 0.1;
+    s.lift += ((s.hover ? -18 : 0) - s.lift) * 0.07;
+    const bob = s.hover ? Math.sin(t * 2.2 + s.i) * 6 : Math.sin(t * 1.1 + s.i * 0.9) * 2;
+    s.el.style.transform = `translate3d(0, ${(s.lift + bob).toFixed(2)}px, ${(-s.lift * 1.6).toFixed(1)}px) rotateX(${s.rx.toFixed(2)}deg) rotateY(${s.ry.toFixed(2)}deg)`;
+  }
+}
+
+/* ---------- 3D scene: waveform layers + white ribbons ---------- */
+const canvas = document.getElementById('scene');
+const three = (() => {
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false }); }
+  catch (e) { canvas.remove(); return null; }
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+
+  // the 3D scene renders into this (with antialiasing), then the backdrop shader draws everything
+  const rt = new THREE.WebGLRenderTarget(2, 2, { samples: 4 });
+  const cloudTex = new THREE.CanvasTexture(cloudCanvas);
+  cloudTex.wrapS = cloudTex.wrapT = THREE.RepeatWrapping;
+  cloudsReady.then(() => { cloudTex.needsUpdate = true; });
+  const photoTex = new THREE.Texture(photo);
+  photoTex.colorSpace = THREE.SRGBColorSpace;
+  photoTex.wrapS = photoTex.wrapT = THREE.MirroredRepeatWrapping;
+  const uniforms = {
+    uScene: { value: rt.texture },
+    uClouds: { value: cloudTex },
+    uPhoto: { value: photoTex },
+    uHasPhoto: { value: 0 },
+    uPhotoAspect: { value: 1.5 },
+    uSky: { value: new THREE.Color(SKY_BLUE) },
+    uVoid: { value: new THREE.Color('#2b578c') },
+    uRes: { value: new THREE.Vector2(1, 1) },
+    uTile: { value: new THREE.Vector2(1800, TILE_H) },
+    uCloudOff: { value: new THREE.Vector2(0, 0) },
+    uZoom: { value: 1 },
+    uCurve: { value: 0 },
+    uBlur: { value: 0 },
+    uSceneFade: { value: 1 }
+  };
+  photoReady.then((ok) => {
+    if (!ok) return;
+    photoTex.needsUpdate = true;
+    uniforms.uHasPhoto.value = 1;
+    uniforms.uPhotoAspect.value = photo.naturalWidth / photo.naturalHeight;
+  });
+  const post = new THREE.Scene();
+  const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  post.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms,
+    depthTest: false,
+    depthWrite: false,
+    vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+    fragmentShader: `
+      uniform sampler2D uScene, uClouds, uPhoto;
+      uniform float uHasPhoto, uPhotoAspect, uZoom, uCurve, uBlur, uSceneFade;
+      uniform vec3 uSky, uVoid;
+      uniform vec2 uRes, uTile, uCloudOff;
+      varying vec2 vUv;
+
+      float cloudA(vec2 px) { return texture2D(uClouds, px / uTile).a; }
+      vec4 sceneAt(vec2 u) {
+        if (u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0) return vec4(0.0);
+        return texture2D(uScene, u);
+      }
+      vec2 cloudPx(vec2 u) { return vec2(u.x * uRes.x, (1.0 - u.y) * uRes.y) + uCloudOff; }
+
+      // the sky (clouds, ribbons, notes) becomes a band on the inside of a ring:
+      // it shrinks into a strip whose top and bottom edges bow outward, wrapping toward you,
+      // with deeper blue beyond it. inside = 1 on the band, 0 off it.
+      vec2 warp(vec2 uv, out float inside) {
+        vec2 c = uv * 2.0 - 1.0;
+        float k = max(uCurve, 0.0);
+        float H = (1.0 - 0.34 * k) * (1.0 + 0.3 * k * c.x * c.x);   // band half-height, taller at the sides
+        float v = c.y / H;
+        float soft = 3.0 / (uRes.y * 0.5 * H);
+        inside = 1.0 - smoothstep(1.0, 1.0 + soft, abs(v));
+        float phi = max(k * 1.2, 0.0001);
+        float s = atan(v * tan(phi)) / phi;                          // wraps toward you near the edges
+        float x = c.x / (1.0 - 0.16 * k);
+        x *= 1.0 - 0.22 * k * s * s;
+        return vec2(x, s) * 0.5 + 0.5;
+      }
+
+      void main() {
+        float inside;
+        vec2 uv = warp(vUv, inside);
+        float ca = 0.0;
+        vec4 sc = vec4(0.0);
+        if (uBlur < 0.5) {
+          // still: crisp, slightly sharpened retro clouds
+          vec2 px = cloudPx(uv);
+          float a0 = cloudA(px);
+          float an = cloudA(px + vec2(1.5, 0.0)) + cloudA(px - vec2(1.5, 0.0)) + cloudA(px + vec2(0.0, 1.5)) + cloudA(px - vec2(0.0, 1.5));
+          ca = clamp(a0 * 1.9 - an * 0.225, 0.0, 1.0);
+          sc = sceneAt(uv);
+        } else {
+          // fast scroll: vertical motion blur
+          for (int i = 0; i < 9; i++) {
+            float o = (float(i) / 8.0 - 0.5) * uBlur / uRes.y;
+            vec2 u2 = uv + vec2(0.0, o);
+            ca += cloudA(cloudPx(u2));
+            sc += sceneAt(u2);
+          }
+          ca /= 9.0; sc /= 9.0;
+        }
+        vec3 bg;
+        if (uHasPhoto > 0.5) {
+          float ra = (uRes.x / uRes.y) / uPhotoAspect;
+          vec2 s = ra > 1.0 ? vec2(1.0, 1.0 / ra) : vec2(ra, 1.0);
+          bg = texture2D(uPhoto, (uv - 0.5) * s + 0.5 + vec2(0.0, uCloudOff.y / uRes.y * 0.15)).rgb;
+        } else {
+          bg = mix(uSky, vec3(1.0), ca * 0.9);
+        }
+        sc *= uSceneFade;
+        vec3 col = sc.rgb + bg * (1.0 - sc.a);
+        col = mix(uVoid, col, inside);
+        // retro grade: a touch less saturation, a touch more contrast
+        float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+        col = mix(vec3(l), col, 0.92);
+        col = clamp((col - 0.5) * 1.06 + 0.5, 0.0, 1.0);
+        gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
+      }`
+  })));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+  camera.position.set(0, 0, 10);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x6fa3d8, 1.25));
+  const key = new THREE.DirectionalLight(0xffffff, 1.5); key.position.set(3, 5, 6); scene.add(key);
+  const fill = new THREE.DirectionalLight(0xbfe0ff, 0.6); fill.position.set(-4, -2, 3); scene.add(fill);
+
+  // waveform layers (the stems)
+  const layerGroup = new THREE.Group(); scene.add(layerGroup);
+  const W = 6, D = 2.8, N = 220;
+  const defs = [
+    { c: 0x0f2742, f1: 1.1, f2: 2.3, a: 0.42, s: 0.9 },
+    { c: 0xffffff, f1: 3.0, f2: 5.1, a: 0.28, s: 1.4 },
+    { c: 0x2a6fc9, f1: 14,  f2: 23,  a: 0.10, s: 2.6 },
+    { c: 0xd9b35a, f1: 4.4, f2: 7.7, a: 0.22, s: 1.1 },
+    { c: 0xfff3d6, f1: 2.0, f2: 9.0, a: 0.30, s: 1.9 }
+  ];
+  const layers = defs.map((d) => {
+    const g = new THREE.Group();
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: d.c, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }));
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(plane.geometry),
+      new THREE.LineBasicMaterial({ color: d.c, transparent: true, opacity: 0.7 }));
+    const pos = new Float32Array(N * 3);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const wave = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: d.c }));
+    g.add(plane, edges, wave); layerGroup.add(g);
+    return { g, wave, pos, d };
+  });
+
+  // white ribbons
+  const ribbonGroup = new THREE.Group(); scene.add(ribbonGroup);
+  const SEG = 260, LEN = 40;
+  const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0, side: THREE.DoubleSide });
+  const specs = [
+    { amp: 0.55, k: 0.26, speed: 0.22, tw: 1.1, slope: -0.14, width: 0.55, phase: 0.0, z: -1.2 },
+    { amp: 0.40, k: 0.31, speed: 0.27, tw: 1.5, slope:  0.07, width: 0.34, phase: 1.7, z:  1.0 },
+    { amp: 0.65, k: 0.22, speed: 0.19, tw: 0.9, slope: -0.04, width: 0.70, phase: 3.1, z: -2.0 },
+    { amp: 0.45, k: 0.28, speed: 0.24, tw: 1.3, slope:  0.10, width: 0.42, phase: 5.0, z:  0.4 }
+  ];
+  const ribbons = specs.map((s) => {
+    const geo = new THREE.PlaneGeometry(LEN, 1, SEG, 2);
+    const base = geo.attributes.position.array.slice();
+    ribbonGroup.add(new THREE.Mesh(geo, ribbonMat));
+    return { s, geo, base };
+  });
+
+  // floating 3D music notes that move to an open spot for each section
+  const navyMat = new THREE.MeshStandardMaterial({ color: 0x0f2742, roughness: 0.28, metalness: 0.35 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xd9b35a, roughness: 0.3, metalness: 0.75 });
+  const head = (mat) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.26, 32, 20), mat);
+    m.scale.set(1.35, 0.92, 0.8); m.rotation.z = 0.4; return m;
+  };
+  const stem = (mat, x, y) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.45, 12), mat);
+    m.position.set(x, y, 0); return m;
+  };
+  const eighth = (mat) => {
+    const g = new THREE.Group();
+    g.add(head(mat), stem(mat, 0.31, 0.72));
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.31, 1.44, 0), new THREE.Vector3(0.55, 1.15, 0.02),
+      new THREE.Vector3(0.72, 0.85, 0), new THREE.Vector3(0.62, 0.55, 0)
+    ]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.05, 8, false), mat));
+    return g;
+  };
+  const beamed = (mat) => {
+    const g = new THREE.Group();
+    const h2 = head(mat); h2.position.set(0.9, 0.15, 0);
+    g.add(head(mat), h2, stem(mat, 0.31, 0.72), stem(mat, 1.21, 0.87));
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.14, 0.08), mat);
+    beam.position.set(0.76, 1.52, 0); beam.rotation.z = Math.atan2(0.15, 0.9);
+    g.add(beam);
+    return g;
+  };
+  const noteGroup = new THREE.Group(); scene.add(noteGroup);
+  const notes = [
+    { obj: beamed(navyMat), at: [-0.6, -0.4, 0], s: 1 },
+    { obj: eighth(goldMat), at: [1.2, 0.6, -0.5], s: 0.8 },
+    { obj: eighth(navyMat), at: [-1.7, 0.8, 0.4], s: 0.6 }
+  ].map((n, i) => {
+    const pivot = new THREE.Group();
+    pivot.add(n.obj); pivot.position.set(...n.at); pivot.scale.setScalar(n.s);
+    noteGroup.add(pivot);
+    return { pivot, i };
+  });
+  // one spot per section, in screen terms (-1..1); index matches the order of sections in <main>
+  const sections = [...document.querySelectorAll('main > section')];
+  const anchors = [
+    [-0.22, -0.55], // hero: bottom, middle-left
+    [0.7, 0.55],    // how it works
+    [-0.72, -0.55], // features
+    [0.7, -0.58],   // in action
+    [0.72, 0.6],    // vital
+    [-0.72, -0.58], // claude
+    [0.7, 0.55],    // roadmap
+    [-0.62, -0.3]   // final
+  ];
+  const NZ = 2;
+  const notePos = new THREE.Vector3(0, -3, NZ);
+  let firstPlace = true;
+
+  let halfH = 1, halfW = 1;
+  const ripples = [];
+  addEventListener('pointerdown', (e) => {
+    if (e.target.closest('a, button, .tilt')) return;
+    ripples.push({ x: ((e.clientX / innerWidth) * 2 - 1) * halfW, y: -((e.clientY / innerHeight) * 2 - 1) * halfH, t0: performance.now() / 1000 });
+    if (ripples.length > 5) ripples.shift();
+  });
+  const resize = () => {
+    renderer.setSize(innerWidth, innerHeight, false);
+    const dpr = renderer.getPixelRatio();
+    rt.setSize(Math.round(innerWidth * dpr), Math.round(innerHeight * dpr));
+    uniforms.uRes.value.set(innerWidth, innerHeight);
+    camera.aspect = innerWidth / innerHeight;
+    camera.position.z = innerWidth < 800 ? 13 : 10;
+    camera.updateProjectionMatrix();
+    halfH = Math.tan((camera.fov * Math.PI) / 360) * camera.position.z;
+    halfW = halfH * camera.aspect;
+  };
+  addEventListener('resize', resize); resize();
+
+  return (t, now, e, fx) => {
+    uniforms.uZoom.value = fx.zoom;
+    uniforms.uCurve.value = fx.curve;
+    uniforms.uBlur.value = fx.blur;
+    uniforms.uCloudOff.value.set(-mouse.x * 18, (scrollY * 1.6) % TILE_H - mouse.y * 12);
+    uniforms.uSceneFade.value = 1 - e * 0.4;
+    const gap = 0.14 + e * 1.0;
+    layers.forEach((L, i) => {
+      L.g.position.y = (i - 2) * gap;
+      const { f1, f2, a, s } = L.d;
+      for (let k = 0; k < N; k++) {
+        const u = k / (N - 1), x = (u - 0.5) * W, env = Math.sin(u * Math.PI);
+        L.pos[k * 3] = x;
+        L.pos[k * 3 + 1] = a * env * (Math.sin(x * f1 + t * s) + 0.5 * Math.sin(x * f2 - t * s * 1.3));
+        L.pos[k * 3 + 2] = 0;
+      }
+      L.wave.geometry.attributes.position.needsUpdate = true;
+    });
+    const narrow = innerWidth < 800;
+    layerGroup.position.set((narrow ? 0 : 2.6) * (1 - e) + e * 0.6, narrow ? -1.2 : 0.2, 0.5);
+    layerGroup.rotation.set(0.45 + mouse.y * 0.15, -0.6 + mouse.x * 0.35 + e * 0.8 + t * 0.03, 0);
+
+    const mx = mouse.x * halfW, my = -mouse.y * halfH, n = ribbons.length, rgap = 0.9 + e * 0.8;
+    ribbons.forEach((r, i) => {
+      const { amp, k, speed, tw, slope, width, phase, z: zOff } = r.s;
+      const pos = r.geo.attributes.position.array, b = r.base;
+      const baseY = (i - (n - 1) / 2) * rgap;
+      for (let j = 0; j < pos.length; j += 3) {
+        const x = b[j], v = b[j + 1];
+        let y = baseY + x * slope + amp * Math.sin(k * x + t * speed + phase);
+        let z = zOff + 0.6 * Math.sin(k * 0.7 * x - t * speed * 0.6 + phase);
+        const dx = x - mx, dy = y - my;
+        const dir = dy / Math.sqrt(dy * dy + 0.6);
+        const f = mouse.power * 0.9 * Math.exp(-(dx * dx) / 3.5 - (dy * dy) / 2.2);
+        y += dir * f; z += f * 0.7;
+        for (const rp of ripples) {
+          const age = now - rp.t0;
+          if (age > 6) continue;
+          const dist = Math.hypot(x - rp.x, y - rp.y);
+          const w = 0.5 * Math.exp(-age * 0.7) * Math.exp(-dist * 0.2) * Math.sin(dist * 2.2 - age * 4.5);
+          z += w; y += w * 0.3;
+        }
+        const th = tw * Math.sin(0.18 * x + t * 0.18 + phase) + mouse.x * 0.25;
+        pos[j] = x;
+        pos[j + 1] = y + Math.cos(th) * v * width;
+        pos[j + 2] = z + Math.sin(th) * v * width;
+      }
+      r.geo.attributes.position.needsUpdate = true;
+      r.geo.computeVertexNormals();
+    });
+    // ribbons get pushed by fast scrolling, then drift back
+    ribbonGroup.position.y = Math.max(-2, Math.min(2, velS * 0.012));
+
+    // music notes: find the section in the middle of the screen, glide to its spot
+    const mid = innerHeight * 0.5;
+    let idx = 0;
+    for (let i = 0; i < sections.length; i++) {
+      const r = sections[i].getBoundingClientRect();
+      if (r.top <= mid && r.bottom > mid) { idx = i; break; }
+      if (r.top > mid) { idx = Math.max(0, i - 1); break; }
+      idx = i;
+    }
+    const an = anchors[idx % anchors.length];
+    const nh = Math.tan((camera.fov * Math.PI) / 360) * (camera.position.z - NZ);
+    const nw = nh * camera.aspect;
+    const tx = an[0] * nw, ty = an[1] * nh;
+    if (firstPlace) { notePos.set(tx, ty, NZ); firstPlace = false; }
+    notePos.x += (tx - notePos.x) * 0.035;
+    notePos.y += (ty - notePos.y) * 0.035;
+    const travel = Math.hypot(tx - notePos.x, ty - notePos.y);
+    noteGroup.position.set(notePos.x, notePos.y + Math.sin(t * 1.2) * 0.12, NZ + Math.min(travel, 3) * 0.35);
+    noteGroup.scale.setScalar(narrow ? 0.38 : 0.55);
+    noteGroup.rotation.z = Math.max(-0.5, Math.min(0.5, (tx - notePos.x) * -0.08));
+    for (const n of notes) {
+      n.pivot.rotation.y = Math.sin(t * 0.6 + n.i * 1.7) * 0.6 + mouse.x * 0.4 + travel * 0.15;
+      n.pivot.rotation.x = Math.sin(t * 0.8 + n.i) * 0.15 + mouse.y * 0.2;
+      n.pivot.position.y = [-0.4, 0.6, 0.8][n.i] + Math.sin(t * 1.5 + n.i * 2.1) * 0.15;
+    }
+
+    scene.rotation.x = mouse.y * 0.04;
+    scene.rotation.y = mouse.x * 0.05;
+    renderer.setRenderTarget(rt);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear();
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    renderer.render(post, postCam);
+  };
+})();
+
+/* ---------- reveal: cards swing up into frame, one after another ---------- */
+document.querySelectorAll('.steps, .grid, .shots').forEach((group) => {
+  group.querySelectorAll('.reveal').forEach((el, i) => el.style.setProperty('--i', i));
+});
+const io = new IntersectionObserver((entries) => {
+  entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
+}, { threshold: 0.12 });
+document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+
+/* ---------- section-to-section glide (about 3x slower than the browser's own snap) ---------- */
+const main = document.querySelector('main');
+const travel = (() => {
+  if (reduce) return null;
+  const DURATION = 2200; // ms per trip between sections
+  const sections = [...document.querySelectorAll('main > section')];
+  const maxScroll = () => document.documentElement.scrollHeight - innerHeight;
+  const stops = () => sections.map((s) => s.offsetTop + main.offsetTop);
+  const easeInOut = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+  let anim = null, quietUntil = 0, acc = 0;
+
+  const go = (y) => {
+    const to = Math.max(0, Math.min(y, maxScroll()));
+    if (Math.abs(to - scrollY) < 2) return;
+    anim = { from: scrollY, to, t0: performance.now() };
+  };
+  // where to go next from here; null = let the page scroll normally (reading a tall section)
+  const nextStop = (dir) => {
+    const list = stops(), y = scrollY;
+    let i = 0;
+    list.forEach((top, k) => { if (top <= y + 2) i = k; });
+    const bottom = list[i] + sections[i].offsetHeight;
+    if (dir > 0 && y + innerHeight < bottom - 2) return null;
+    if (dir < 0 && y > list[i] + 2 && y < bottom) return null;
+    if (dir > 0) return i + 1 < list.length ? list[i + 1] : maxScroll();
+    return y > list[i] + 2 ? list[i] : (i > 0 ? list[i - 1] : 0);
+  };
+
+  addEventListener('wheel', (e) => {
+    const now = performance.now();
+    if (anim) { e.preventDefault(); return; }
+    // swallow leftover trackpad momentum after a trip until the gesture pauses
+    if (now < quietUntil) { e.preventDefault(); quietUntil = now + 180; return; }
+    const dir = Math.sign(e.deltaY);
+    if (!dir) return;
+    const target = nextStop(dir);
+    if (target === null) { acc = 0; return; }
+    e.preventDefault();
+    acc += e.deltaY;
+    if (Math.abs(acc) < 25) return;
+    acc = 0;
+    go(target);
+  }, { passive: false });
+
+  addEventListener('keydown', (e) => {
+    if (anim) { if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' '].includes(e.key)) e.preventDefault(); return; }
+    const dir = ['ArrowDown', 'PageDown', ' '].includes(e.key) ? 1 : ['ArrowUp', 'PageUp'].includes(e.key) ? -1 : 0;
+    if (!dir || e.target.closest('input, textarea, [contenteditable]')) return;
+    const target = nextStop(dir);
+    if (target === null) return;
+    e.preventDefault();
+    go(target);
+  });
+
+  // nav links glide too
+  document.querySelectorAll('a[href^="#"]').forEach((a) => {
+    a.addEventListener('click', (e) => {
+      const el = document.querySelector(a.getAttribute('href'));
+      if (!el) return;
+      e.preventDefault();
+      go(el === main ? 0 : el.offsetTop + main.offsetTop);
+    });
+  });
+
+  // returns how far through the current trip we are (0..1), or -1 when not travelling
+  return (now) => {
+    if (!anim) return -1;
+    const k = Math.min(1, (now - anim.t0) / DURATION);
+    scrollTo({ top: anim.from + (anim.to - anim.from) * easeInOut(k), behavior: 'instant' });
+    if (k >= 1) { anim = null; quietUntil = now + 250; }
+    return k;
+  };
+})();
+
+/* ---------- main loop ---------- */
+const start = performance.now() / 1000;
+const fx = { zoom: 1, curve: 0, blur: 0 };
+
+function loop() {
+  const now = performance.now() / 1000;
+  const t = reduce ? 0 : now - start;
+  const trip = travel ? travel(performance.now()) : -1;
+
+  // slow, smooth follow
+  mouse.x += (mouse.tx - mouse.x) * 0.025;
+  mouse.y += (mouse.ty - mouse.y) * 0.025;
+  mouse.power += (mouse.target - mouse.power) * 0.02;
+  p = Math.min(1, Math.max(0, scrollY / (innerHeight * 0.9)));
+  pSmooth += (p - pSmooth) * 0.035;
+  const e = ease(pSmooth);
+  root.style.setProperty('--p', e.toFixed(3));
+
+  // scroll speed -> zoom out + motion blur; springs back (with a little overshoot) when you stop
+  const v = scrollY - lastY; lastY = scrollY;
+  velS += (v - velS) * 0.2;
+  if (!reduce) {
+    // slow scrolling (under ~12px per frame) does nothing; only fast scrolling zooms out
+    const fast = Math.max(0, Math.abs(velS) - 12);
+    // during a section trip the ring forms right away and holds until you're nearly there;
+    // otherwise it follows scroll speed
+    const travelling = trip >= 0 && trip < 0.82;
+    const target = travelling ? 1 : Math.min(fast / 30, 1);
+    zoomV += (target - zoom) * (travelling ? 0.1 : 0.05);
+    zoomV *= travelling ? 0.78 : 0.85;
+    zoom += zoomV;
+    // backdrop: ring band, zoom and motion blur
+    fx.zoom = Math.max(0.7, 1 - zoom * 0.18);
+    fx.curve = Math.max(0, Math.min(1, zoom));
+    fx.blur = Math.min(fast * 0.9, 32);
+    // content zooms a little too, but never bends
+    main.style.transformOrigin = `50% ${(scrollY + innerHeight / 2).toFixed(0)}px`;
+    main.style.transform = Math.abs(zoom) > 0.002 ? `scale(${(1 - zoom * 0.05).toFixed(4)})` : '';
+  }
+
+  // the backdrop moves faster than the text: clouds scroll at 1.6x (inside the shader)
+  if (three) three(t, now, e, fx);
+  if (smoke) smoke(now);
+  if (!reduce) updateTilts(now);
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
