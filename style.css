@@ -233,6 +233,29 @@ figcaption {
 .final h2, .final .body { margin-left: auto; margin-right: auto; }
 .final .cta { justify-content: center; }
 
+/* spinning type drum: letters set around a cylinder that turns slowly */
+.drum {
+  --r: 150px;
+  position: relative; width: calc(var(--r) * 2); height: 46px;
+  margin: 0 auto 40px; perspective: 900px;
+}
+.drum-spin {
+  position: absolute; inset: 0; transform-style: preserve-3d;
+  animation: drum 22s linear infinite;
+}
+.drum span {
+  position: absolute; left: 50%; top: 0; width: 24px; margin-left: -12px;
+  text-align: center; font-family: var(--caps); font-weight: 600; font-size: 26px;
+  line-height: 46px; color: var(--ivory);
+  transform: rotateY(var(--a)) translateZ(var(--r));
+}
+.drum span.back { color: var(--on-sky); opacity: 0.35; transform: rotateY(var(--a)) translateZ(var(--r)) rotateY(180deg); }
+.drum span:not(.back) { backface-visibility: hidden; }
+.drum span.back { backface-visibility: hidden; }
+@keyframes drum { to { transform: rotateY(-360deg); } }
+@media (prefers-reduced-motion: reduce) { .drum-spin { animation: none; } }
+@media (max-width: 800px) { .drum { --r: 110px; } .drum span { font-size: 20px; } }
+
 footer {
   display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
   padding: 26px clamp(20px, 4vw, 48px);
