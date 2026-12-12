@@ -51,10 +51,8 @@ a { color: inherit; text-decoration: none; }
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* ---------- smoke cursor: white <-> blue swap ---------- */
-.smoke { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 30; pointer-events: none; }
-#smokeA { mix-blend-mode: difference; }
-#smokeB { mix-blend-mode: plus-lighter; }
+/* ---------- smoke cursor: one semi-transparent grey-white, plus thin colour streaks ---------- */
+.smoke { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 30; pointer-events: none; opacity: 0.85; }
 
 main, footer { position: relative; z-index: 2; }
 main { will-change: transform; }
@@ -111,7 +109,7 @@ main { will-change: transform; }
 .hero {
   position: relative;
   min-height: 100vh;
-  display: flex; flex-direction: column; justify-content: center;
+  display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
   padding: 120px clamp(20px, 6vw, 96px) 80px;
 }
 h1, h2, h3 { font-family: var(--title); color: var(--ink); }
@@ -123,7 +121,7 @@ h1 {
 }
 h1 em, h2 em { font-style: italic; color: var(--white); }
 .legend {
-  list-style: none; display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 54px;
+  list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 22px; margin-top: 54px;
   opacity: calc(var(--p) * 1.4);
   transform: translateY(calc((1 - var(--p)) * 14px));
 }
@@ -133,7 +131,7 @@ h1 em, h2 em { font-style: italic; color: var(--white); }
 }
 .legend li::before { content: ""; width: 11px; height: 11px; border-radius: 3px; background: var(--c); }
 .scrollhint {
-  position: absolute; left: clamp(20px, 6vw, 96px); bottom: 28px;
+  position: absolute; left: 0; right: 0; bottom: 28px; text-align: center;
   font-family: var(--caps); font-weight: 600; font-size: 11px;
   text-transform: uppercase; letter-spacing: 0.24em; color: var(--on-sky);
   opacity: calc(1 - var(--p) * 3);
@@ -250,13 +248,12 @@ figcaption {
 .final .cta { justify-content: center; }
 
 /* parallax hero layers sit above the blobs */
-.hero > :not(.blobs) { position: relative; z-index: 1; will-change: transform; }
-/* liquid blobs: solid ivory, melted together by the svg goo filter */
-.blobs {
-  position: absolute; z-index: 0; right: clamp(-60px, 2vw, 60px); top: 50%;
-  width: min(48vw, 640px); height: min(48vw, 640px); margin-top: calc(min(48vw, 640px) / -2);
-  opacity: 0.9; pointer-events: none; will-change: transform;
-}
+.hero > * { position: relative; will-change: transform; }
+.hero > .scrollhint { position: absolute; }
+/* slogan: MUSIC IS ART set in the serif, drawn in svg with the liquid blob in the middle */
+h1.slogan { max-width: none; width: min(100%, 1240px); margin: 0 auto; line-height: 1; }
+.blobs { display: block; width: 100%; height: auto; overflow: visible; font-family: var(--title); font-weight: 500; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* horizontal scroll: a tall track, a pinned full-height screen, and a row that slides sideways */
 .hscroll { height: 320vh; max-width: none; padding: 0; }
@@ -317,7 +314,6 @@ footer {
   .split, .split.flip { grid-template-columns: 1fr; }
   .split.flip .shot { order: 2; }
   .hero { padding-top: 100px; }
-  .blobs { width: 90vw; height: 90vw; margin-top: -45vw; right: -25vw; opacity: 0.55; }
   .nav.pill { padding-left: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {

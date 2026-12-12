@@ -40,17 +40,34 @@
 
 <main id="top">
   <section class="hero">
-    <!-- liquid blobs: orbiting circles melted together by a goo filter; one follows the cursor -->
-    <svg class="blobs" data-speed="0.55" viewBox="0 0 600 600" aria-hidden="true">
-      <defs>
-        <filter id="goo" x="-20%" y="-20%" width="140%" height="140%">
-          <feGaussianBlur in="SourceGraphic" stdDeviation="16" result="b"/>
-          <feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -10"/>
-        </filter>
-      </defs>
-      <g filter="url(#goo)" fill="#fbf7ee"></g>
-    </svg>
-    <h1 data-speed="0.25">Take the track <em>apart.</em></h1>
+    <!-- slogan + liquid blob in one svg: the blob (orbiting circles melted by a goo filter, one
+         following the cursor) masks a negative copy of the slogan, so where it passes the sky turns
+         deep navy and the letters turn light -->
+    <h1 class="slogan" data-speed="0.25">
+      <span class="sr">Music is art</span>
+      <svg class="blobs" viewBox="0 0 1400 520" aria-hidden="true">
+        <defs>
+          <filter id="goo" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="16" result="b"/>
+            <feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -10"/>
+          </filter>
+          <mask id="blobMask" maskUnits="userSpaceOnUse" x="-400" y="-400" width="2200" height="1320">
+            <g class="blob-g" filter="url(#goo)" fill="#ffffff"></g>
+          </mask>
+        </defs>
+        <!-- normal: navy letters on the sky, ART in white -->
+        <g>
+          <text x="700" y="268" text-anchor="middle" dominant-baseline="central" font-size="176"
+                textLength="1240" lengthAdjust="spacing" fill="#0d2240">MUSIC IS <tspan font-style="italic" fill="#ffffff">ART</tspan></text>
+        </g>
+        <!-- negative, only inside the blob: deep navy blob, light letters, ART in sky blue -->
+        <g mask="url(#blobMask)">
+          <rect x="-400" y="-400" width="2200" height="1320" fill="#14305a"/>
+          <text x="700" y="268" text-anchor="middle" dominant-baseline="central" font-size="176"
+                textLength="1240" lengthAdjust="spacing" fill="#fbf7ee">MUSIC IS <tspan font-style="italic" fill="#6fa3d8">ART</tspan></text>
+        </g>
+      </svg>
+    </h1>
     <div class="cta" data-speed="0.12">
       <a class="btn btn-primary" href="https://github.com/TaynazDev/utopia-lab">Follow the build</a>
     </div>
@@ -191,9 +208,8 @@
   <span>&copy; 2026 utopia.lab / UTOPIAN MUSIC</span>
 </footer>
 
-<!-- smoke: A inverts (difference), B adds the sky blue back (plus-lighter): white <-> blue swap -->
-<canvas id="smokeA" class="smoke" aria-hidden="true"></canvas>
-<canvas id="smokeB" class="smoke" aria-hidden="true"></canvas>
+<!-- smoke: one soft grey-white plume with a few thin colour streaks orbiting it -->
+<canvas id="smoke" class="smoke" aria-hidden="true"></canvas>
 
 <script type="module">
 import * as THREE from 'three';
@@ -239,28 +255,31 @@ document.addEventListener('pointerleave', () => { mouse.target = 0; mouse.inside
 
 let p = 0, pSmooth = 0;
 let lastY = scrollY, velS = 0, zoom = 0, lastBlur = -1;
-let tripMode = 0; // which section transition the current trip uses (0 cylinder, 1 porthole, 2 vortex)
+let tripMode = 0, tripCount = 0; // current trip's transition: 0 cylinder, 1 diagonal cylinder, 2 porthole
 const ease = (x) => x * x * (3 - 2 * x);
 
 /* ---------- smoke grenade cursor ---------- */
 const smoke = (() => {
   if (reduce) { document.querySelectorAll('.smoke').forEach((c) => c.remove()); return null; }
-  const A = document.getElementById('smokeA'), B = document.getElementById('smokeB');
-  const a = A.getContext('2d'), b = B.getContext('2d');
-  const size = () => { A.width = B.width = innerWidth; A.height = B.height = innerHeight; };
+  const A = document.getElementById('smoke');
+  const a = A.getContext('2d');
+  const size = () => { A.width = innerWidth; A.height = innerHeight; };
   addEventListener('resize', size); size();
+  // one colour: a soft grey-white puff
   const sprite = document.createElement('canvas');
   sprite.width = sprite.height = 128;
   const s = sprite.getContext('2d');
   const g = s.createRadialGradient(64, 64, 0, 64, 64, 64);
-  // soft, wide falloff so overlapping puffs blend instead of stacking into a hard blob
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.3, 'rgba(255,255,255,0.75)');
-  g.addColorStop(0.6, 'rgba(255,255,255,0.3)');
-  g.addColorStop(0.85, 'rgba(255,255,255,0.07)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
+  g.addColorStop(0, 'rgba(232,236,242,1)');
+  g.addColorStop(0.3, 'rgba(232,236,242,0.75)');
+  g.addColorStop(0.6, 'rgba(232,236,242,0.3)');
+  g.addColorStop(0.85, 'rgba(232,236,242,0.07)');
+  g.addColorStop(1, 'rgba(232,236,242,0)');
   s.fillStyle = g; s.fillRect(0, 0, 128, 128);
   const parts = [];
+  // a few thin streaks of colour that spiral around the plume as it rises
+  const INK = ['#d9b35a', '#2a6fc9', '#ffffff', '#14305a', '#9fd0ff'];
+  const streaks = [];
   let tick = 0;
   return (t) => {
     tick++;
@@ -278,6 +297,15 @@ const smoke = (() => {
         });
       }
       if (parts.length > 480) parts.splice(0, parts.length - 480);
+      if (tick % (mouse.speed > 4 ? 9 : 26) === 0 && streaks.length < 14) {
+        streaks.push({
+          x: mouse.px, y: mouse.py, vy: -(0.9 + Math.random() * 0.5), vx: mouse.vx * 0.03,
+          rad: 8 + Math.random() * 10, grow: 0.22 + Math.random() * 0.18,
+          ang: Math.random() * Math.PI * 2, spin: (0.03 + Math.random() * 0.03) * (Math.random() < 0.5 ? -1 : 1),
+          len: 0.9 + Math.random() * 1.1, w: 0.8 + Math.random() * 1.2,
+          col: INK[Math.floor(Math.random() * INK.length)], age: 0, max: 200 + Math.random() * 120
+        });
+      }
     }
     mouse.speed *= 0.9;
     a.clearRect(0, 0, A.width, A.height);
@@ -292,17 +320,29 @@ const smoke = (() => {
       q.vx *= 0.97; q.vy *= 0.965;
       q.x += q.vx; q.y += q.vy;
       q.r += q.gr * (1 - life * 0.6); // billows fast, then settles
-      a.globalAlpha = Math.min(1, q.age / 8) * Math.pow(1 - life, 1.6) * 0.24;
+      a.globalAlpha = Math.min(1, q.age / 8) * Math.pow(1 - life, 1.6) * 0.26;
       a.drawImage(sprite, q.x - q.r, q.y - q.r, q.r * 2, q.r * 2);
     }
+    // streaks: thin arcs orbiting the rising smoke, widening and fading out
+    a.lineCap = 'round';
+    for (let i = streaks.length - 1; i >= 0; i--) {
+      const q = streaks[i];
+      q.age++;
+      if (q.age >= q.max) { streaks.splice(i, 1); continue; }
+      const life = q.age / q.max;
+      q.vy *= 0.985; q.vx *= 0.97;
+      q.x += q.vx + Math.sin(t * 0.8 + q.ang) * 0.15; q.y += q.vy;
+      q.rad += q.grow * (1 - life * 0.5);
+      q.ang += q.spin;
+      a.globalAlpha = Math.min(1, q.age / 12) * Math.pow(1 - life, 1.4) * 0.7;
+      a.strokeStyle = q.col;
+      a.lineWidth = q.w;
+      a.beginPath();
+      // a slightly flattened orbit reads as a ring turning in 3d around the plume
+      a.ellipse(q.x, q.y, q.rad, q.rad * 0.45, 0, q.ang, q.ang + q.len);
+      a.stroke();
+    }
     a.globalAlpha = 1;
-    b.clearRect(0, 0, B.width, B.height);
-    b.globalCompositeOperation = 'source-over';
-    b.drawImage(A, 0, 0);
-    b.globalCompositeOperation = 'source-in';
-    b.fillStyle = SKY_BLUE;
-    b.fillRect(0, 0, B.width, B.height);
-    b.globalCompositeOperation = 'source-over';
   };
 })();
 
@@ -418,53 +458,58 @@ const three = (() => {
       // it keeps the full height but the left and right edges squeeze inward, most at the
       // vertical middle (the corners stay out), wrapping toward you near the sides,
       // with deeper blue beyond them. inside = 1 on the band.
-      // three transitions, picked per trip with uMode:
-      // 0 cylinder: the sides pinch in, with a thin outline of the cylinder
-      // 1 porthole: the sky pulls back into a round fisheye window
-      // 2 vortex:   the sky twists around the centre and pulls back, no void
+      // three transitions, taken in turn, one per trip (uMode):
+      // 0 cylinder:          the left and right sides pinch in, with a thin outline of the cylinder
+      // 1 diagonal cylinder: the same cylinder turned so it runs down-right, and the clouds stream that way
+      // 2 porthole:          the sky pulls back into a round fisheye window
       // line = how much outline to draw at this pixel
       float hair(float dPx) { return 1.0 - smoothstep(0.4, 1.4, dPx); }
+
+      // cylinder in its own frame: p.x runs across (that's what pinches), p.y along the axis,
+      // both about -1..1; pxX / pxY = screen pixels per unit, for crisp edges and outlines
+      vec2 cylinder(vec2 p, float k, float pxX, float pxY, out float inside, out float line) {
+        float W = 1.0 - 0.34 * k * (1.0 - p.y * p.y);              // half-width, pinched at the middle
+        float h = p.x / W;
+        inside = 1.0 - smoothstep(1.0, 1.0 + 3.0 / (pxX * W), abs(h));
+        float phi = max(k * 1.2, 0.0001);
+        float s = atan(h * tan(phi)) / phi;                         // wraps toward you near the sides
+        float y = p.y * (1.0 - 0.12 * k * s * s);
+        // outline: the two curved sides plus an elliptical rim near each end
+        float sx = clamp(h, -1.0, 1.0);
+        float e = 0.07 * k;
+        float arc = e * sqrt(1.0 - sx * sx);
+        float rimY = 1.0 - 1.8 * e;
+        float dRim = min(min(abs(p.y - rimY - arc), abs(p.y - rimY + arc)),
+                         min(abs(p.y + rimY - arc), abs(p.y + rimY + arc))) * pxY;
+        line = max(hair(abs(abs(p.x) - W) * pxX), hair(dRim) * inside * 0.8);
+        return vec2(s, y);
+      }
 
       vec2 warp(vec2 uv, out float inside, out float line) {
         vec2 c = uv * 2.0 - 1.0;
         float k = max(uCurve, 0.0);
         float aspect = uRes.x / uRes.y;
-        line = 0.0;
         if (uMode < 0.5) {
-          float W = 1.0 - 0.34 * k * (1.0 - c.y * c.y);             // band half-width, pinched at mid-height
-          float h = c.x / W;
-          float soft = 3.0 / (uRes.x * 0.5 * W);
-          inside = 1.0 - smoothstep(1.0, 1.0 + soft, abs(h));
-          float phi = max(k * 1.2, 0.0001);
-          float s = atan(h * tan(phi)) / phi;                        // wraps toward you near the sides
-          float y = c.y * (1.0 - 0.12 * k * s * s);
-          // outline: the two curved sides plus an elliptical rim near the top and bottom
-          float sx = clamp(h, -1.0, 1.0);
-          float e = 0.07 * k;
-          float arc = e * sqrt(1.0 - sx * sx);
-          float rimY = 1.0 - 1.8 * e;
-          float dRim = min(min(abs(c.y - rimY - arc), abs(c.y - rimY + arc)),
-                           min(abs(c.y + rimY - arc), abs(c.y + rimY + arc))) * uRes.y * 0.5;
-          line = max(hair(abs(abs(c.x) - W) * uRes.x * 0.5), hair(dRim) * inside * 0.8);
-          return vec2(s, y) * 0.5 + 0.5;
+          return cylinder(c, k, uRes.x * 0.5, uRes.y * 0.5, inside, line) * 0.5 + 0.5;
         }
-        vec2 q = vec2(c.x * aspect, c.y);
+        vec2 q = vec2(c.x * aspect, c.y);                            // square units: 1 = half the height
         float full = length(vec2(aspect, 1.0));
         if (uMode < 1.5) {
-          float R = mix(full * 1.02, 0.84, k);
-          float d = length(q) / R;
-          inside = 1.0 - smoothstep(1.0, 1.0 + 3.0 / (uRes.y * 0.5 * R), d);
-          vec2 sp = q * (full / R) * mix(1.0, 0.68 + 0.32 * d * d, k); // fisheye: centre swells
-          // outline: the window rim and a fainter inner lens ring
-          float r = length(q);
-          line = max(hair(abs(r - R) * uRes.y * 0.5), hair(abs(r - R * 0.93) * uRes.y * 0.5) * 0.35 * inside);
+          vec2 along = vec2(0.70710678, -0.70710678);                // down-right on screen
+          vec2 across = vec2(0.70710678, 0.70710678);
+          vec2 p = vec2(dot(q, across), dot(q, along)) / full;
+          float px = uRes.y * 0.5 * full;
+          vec2 r = cylinder(p, k, px, px, inside, line) * full;
+          vec2 sp = r.x * across + r.y * along;
           return vec2(sp.x / aspect, sp.y) * 0.5 + 0.5;
         }
-        inside = 1.0;
+        float R = mix(full * 1.02, 0.84, k);
+        float d = length(q) / R;
+        inside = 1.0 - smoothstep(1.0, 1.0 + 3.0 / (uRes.y * 0.5 * R), d);
+        vec2 sp = q * (full / R) * mix(1.0, 0.68 + 0.32 * d * d, k);  // fisheye: centre swells
+        // outline: the window rim and a fainter inner lens ring
         float r = length(q);
-        float fall = 1.0 - smoothstep(0.0, full, r);
-        float a = k * 1.6 * fall * fall;
-        vec2 sp = mat2(cos(a), sin(a), -sin(a), cos(a)) * q * (1.0 + 0.28 * k);
+        line = max(hair(abs(r - R) * uRes.y * 0.5), hair(abs(r - R * 0.93) * uRes.y * 0.5) * 0.35 * inside);
         return vec2(sp.x / aspect, sp.y) * 0.5 + 0.5;
       }
 
@@ -641,7 +686,7 @@ const three = (() => {
     uniforms.uCurve.value = fx.curve;
     uniforms.uMode.value = fx.mode;
     uniforms.uBlur.value = fx.blur;
-    uniforms.uCloudOff.value.set(-mouse.x * 18, (scrollY * 1.6) % TILE_H - mouse.y * 12);
+    uniforms.uCloudOff.value.set((fx.drift - mouse.x * 18) % 1800, (scrollY * 1.6) % TILE_H - mouse.y * 12);
     uniforms.uSceneFade.value = 1 - e * 0.4;
     const gap = 0.14 + e * 1.0;
     layers.forEach((L, i) => {
@@ -744,16 +789,17 @@ const nav = document.querySelector('.nav');
 const blob = (() => {
   const svg = document.querySelector('.blobs');
   if (!svg) return null;
-  const g = svg.querySelector('g');
+  const g = svg.querySelector('.blob-g');
+  const CX = 700, CY = 260;   // centre of the slogan, in the svg's own units (1400 x 520)
   const NS = 'http://www.w3.org/2000/svg';
   const orbs = Array.from({ length: 7 }, (_, i) => ({
     el: g.appendChild(document.createElementNS(NS, 'circle')),
-    rad: 60 + (i % 3) * 45, speed: (0.18 + i * 0.045) * (i % 2 ? 1 : -1),
+    rad: 90 + (i % 3) * 60, speed: (0.18 + i * 0.045) * (i % 2 ? 1 : -1),
     phase: (i / 7) * Math.PI * 2, size: 52 + (i % 4) * 14, wob: 0.6 + i * 0.13
   }));
-  const chase = { el: g.appendChild(document.createElementNS(NS, 'circle')), x: 300, y: 300 };
+  const chase = { el: g.appendChild(document.createElementNS(NS, 'circle')), x: CX, y: CY };
   const centre = g.appendChild(document.createElementNS(NS, 'circle'));
-  centre.setAttribute('cx', 300); centre.setAttribute('cy', 300);
+  centre.setAttribute('cx', CX); centre.setAttribute('cy', CY);
   const put = (el, x, y, r) => { el.setAttribute('cx', x.toFixed(1)); el.setAttribute('cy', y.toFixed(1)); el.setAttribute('r', r.toFixed(1)); };
   return (t) => {
     if (scrollY > innerHeight * 1.5) return;          // only while the hero can be seen
@@ -761,18 +807,18 @@ const blob = (() => {
     orbs.forEach((o) => {
       const a = o.phase + tt * o.speed;
       const r = o.rad * (1 + 0.18 * Math.sin(tt * o.wob + o.phase));
-      put(o.el, 300 + Math.cos(a) * r, 300 + Math.sin(a) * r * 0.85, o.size * (1 + 0.16 * Math.sin(tt * 1.3 + o.phase * 2)));
+      put(o.el, CX + Math.cos(a) * r * 1.5, CY + Math.sin(a) * r * 0.7, o.size * (1 + 0.16 * Math.sin(tt * 1.3 + o.phase * 2)));
     });
-    put(centre, 300, 300, 92 + 10 * Math.sin(tt * 0.9));
+    put(centre, CX, CY, 100 + 10 * Math.sin(tt * 0.9));
     // the cursor blob eases toward the pointer (in the svg's own coordinates), and drifts home without one
     const b = svg.getBoundingClientRect();
-    let tx = 300, ty = 300;
+    let tx = CX, ty = CY;
     if (mouse.inside && b.width) {
-      tx = Math.max(-120, Math.min(720, ((mouse.px - b.left) / b.width) * 600));
-      ty = Math.max(-120, Math.min(720, ((mouse.py - b.top) / b.height) * 600));
+      tx = Math.max(-150, Math.min(1550, ((mouse.px - b.left) / b.width) * 1400));
+      ty = Math.max(-150, Math.min(670, ((mouse.py - b.top) / b.height) * 520));
     }
     chase.x += (tx - chase.x) * 0.06; chase.y += (ty - chase.y) * 0.06;
-    put(chase.el, chase.x, chase.y, 46);
+    put(chase.el, chase.x, chase.y, 62);
   };
 })();
 
@@ -806,11 +852,8 @@ const travel = (() => {
     const to = Math.max(0, Math.min(y, maxScroll()));
     if (Math.abs(to - scrollY) < 2) return;
     anim = { from: scrollY, to, t0: performance.now() };
-    // each destination section has its own transition, so the trips feel different
-    const list = stops();
-    let idx = 0;
-    list.forEach((top, i) => { if (Math.abs(top - to) < Math.abs(list[idx] - to)) idx = i; });
-    tripMode = idx % 3;
+    // trips take the transitions in turn: cylinder first, then the diagonal cylinder, then the porthole
+    tripMode = tripCount++ % 3;
   };
   // where to go next from here; null = let the page scroll normally (reading a tall section)
   const nextStop = (dir) => {
@@ -874,7 +917,7 @@ const travel = (() => {
 
 /* ---------- main loop ---------- */
 const start = performance.now() / 1000;
-const fx = { zoom: 1, curve: 0, blur: 0, mode: 0 };
+const fx = { zoom: 1, curve: 0, blur: 0, mode: 0, drift: 0 };
 
 function loop() {
   const now = performance.now() / 1000;
@@ -905,16 +948,19 @@ function loop() {
     fx.zoom = Math.max(0.7, 1 - zoom * 0.18);
     fx.curve = Math.max(0, Math.min(1, zoom));
     fx.blur = zoom > 0.02 ? zoom * 30 : 0;
-    // a trip uses its section's transition; once things settle, manual fast scrolls use the cylinder
+    // on the diagonal trip the clouds also stream sideways, so the sky heads down-right with you
+    if (fx.mode === 1) fx.drift += Math.abs(v) * 1.6;
+    // a trip uses its own transition; once things settle, manual fast scrolls use the cylinder
     if (travelling) fx.mode = tripMode; else if (zoom < 0.01) fx.mode = 0;
     // content moves with the transition but never bends:
-    // cylinder = slight zoom, porthole = pulls further back, vortex = a small turn
+    // cylinder = slight zoom, diagonal = also slides up-left as if the camera heads down-right,
+    // porthole = pulls further back and dims a little
     main.style.transformOrigin = `50% ${(scrollY + innerHeight / 2).toFixed(0)}px`;
     if (zoom > 0.002) {
-      main.style.transform = fx.mode === 1 ? `scale(${(1 - zoom * 0.12).toFixed(4)})`
-        : fx.mode === 2 ? `scale(${(1 - zoom * 0.06).toFixed(4)}) rotate(${(zoom * -2.5).toFixed(3)}deg)`
+      main.style.transform = fx.mode === 2 ? `scale(${(1 - zoom * 0.12).toFixed(4)})`
+        : fx.mode === 1 ? `translateX(${(zoom * -60).toFixed(1)}px) scale(${(1 - zoom * 0.06).toFixed(4)})`
         : `scale(${(1 - zoom * 0.05).toFixed(4)})`;
-      main.style.opacity = fx.mode === 1 ? (1 - zoom * 0.25).toFixed(3) : '';
+      main.style.opacity = fx.mode === 2 ? (1 - zoom * 0.25).toFixed(3) : '';
     } else { main.style.transform = ''; main.style.opacity = ''; }
 
     // parallax hero: each layer drifts at its own speed while the hero is on screen
