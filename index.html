@@ -57,14 +57,12 @@
         </defs>
         <!-- normal: navy letters on the sky, ART in white -->
         <g>
-          <text x="700" y="268" text-anchor="middle" dominant-baseline="central" font-size="176"
-                textLength="1240" lengthAdjust="spacing" fill="#0d2240">MUSIC IS <tspan font-style="italic" fill="#ffffff">ART</tspan></text>
+          <text class="sl" x="700" y="268" text-anchor="middle" dominant-baseline="central" font-size="168" fill="#0d2240"><tspan class="w1">MUSIC IS </tspan><tspan class="w2" font-style="italic" fill="#ffffff">ART</tspan></text>
         </g>
         <!-- negative, only inside the blob: deep navy blob, light letters, ART in sky blue -->
         <g mask="url(#blobMask)">
           <rect x="-400" y="-400" width="2200" height="1320" fill="#14305a"/>
-          <text x="700" y="268" text-anchor="middle" dominant-baseline="central" font-size="176"
-                textLength="1240" lengthAdjust="spacing" fill="#fbf7ee">MUSIC IS <tspan font-style="italic" fill="#6fa3d8">ART</tspan></text>
+          <text class="sl" x="700" y="268" text-anchor="middle" dominant-baseline="central" font-size="168" fill="#fbf7ee"><tspan class="w1">MUSIC IS </tspan><tspan class="w2" font-style="italic" fill="#6fa3d8">ART</tspan></text>
         </g>
       </svg>
     </h1>
@@ -212,6 +210,8 @@
 import * as THREE from 'three';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// phones and tablets: no smoke and no waveform layers, and the slogan goes on two lines
+const mobile = matchMedia('(max-width: 800px), (hover: none) and (pointer: coarse)').matches;
 const root = document.documentElement;
 const SKY_BLUE = '#6fa3d8';
 const TILE_H = 1100;
@@ -257,7 +257,7 @@ const ease = (x) => x * x * (3 - 2 * x);
 
 /* ---------- smoke grenade cursor ---------- */
 const smoke = (() => {
-  if (reduce) { document.querySelectorAll('.smoke').forEach((c) => c.remove()); return null; }
+  if (reduce || mobile) { document.querySelectorAll('.smoke').forEach((c) => c.remove()); return null; }
   const A = document.getElementById('smoke');
   const a = A.getContext('2d');
   const size = () => { A.width = innerWidth; A.height = innerHeight; };
@@ -562,6 +562,7 @@ const three = (() => {
 
   // waveform layers (the stems)
   const layerGroup = new THREE.Group(); scene.add(layerGroup);
+  layerGroup.visible = !mobile;   // the waveform layers are desktop only
   const W = 6, D = 2.8, N = 220;
   const defs = [
     { c: 0x0f2742, f1: 1.1, f2: 2.3, a: 0.42, s: 0.9 },
@@ -782,12 +783,39 @@ document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
 const parallax = [...document.querySelectorAll('.hero [data-speed]')].map((el) => [el, parseFloat(el.dataset.speed)]);
 const nav = document.querySelector('.nav');
 
+/* ---------- slogan layout: one line on wide screens, ART on its own line on narrow ones ---------- */
+const sloganLayout = (() => {
+  const svg = document.querySelector('.blobs');
+  if (!svg) return;
+  const narrow = matchMedia('(max-width: 640px)');
+  const apply = () => {
+    const two = narrow.matches;
+    svg.setAttribute('viewBox', two ? '0 0 1000 720' : '0 0 1400 520');
+    svg.querySelectorAll('text.sl').forEach((tx) => {
+      const w1 = tx.querySelector('.w1'), w2 = tx.querySelector('.w2');
+      if (two) {
+        tx.setAttribute('x', 500); tx.setAttribute('font-size', 172);
+        w1.textContent = 'MUSIC IS';
+        w1.setAttribute('x', 500); w1.setAttribute('y', 235);
+        w2.setAttribute('x', 500); w2.setAttribute('y', 485); w2.setAttribute('font-size', 240);
+      } else {
+        tx.setAttribute('x', 700); tx.setAttribute('font-size', 168);
+        w1.textContent = 'MUSIC IS ';
+        ['x', 'y'].forEach((a) => { w1.removeAttribute(a); w2.removeAttribute(a); });
+        w2.removeAttribute('font-size');
+      }
+    });
+  };
+  narrow.addEventListener('change', apply);
+  apply();
+})();
+
 /* ---------- liquid blobs: seven circles orbit and pulse, an eighth eases after the cursor ---------- */
 const blob = (() => {
   const svg = document.querySelector('.blobs');
   if (!svg) return null;
   const g = svg.querySelector('.blob-g');
-  const CX = 700, CY = 260;   // centre of the slogan, in the svg's own units (1400 x 520)
+  let CX = 700, CY = 260;     // centre of the slogan, in the svg's own units (follows the viewBox)
   const NS = 'http://www.w3.org/2000/svg';
   const orbs = Array.from({ length: 7 }, (_, i) => ({
     el: g.appendChild(document.createElementNS(NS, 'circle')),
@@ -801,6 +829,8 @@ const blob = (() => {
   return (t) => {
     if (scrollY > innerHeight * 1.5) return;          // only while the hero can be seen
     const tt = reduce ? 0 : t;
+    const vb = svg.viewBox.baseVal;
+    CX = vb.width / 2; CY = vb.height / 2;
     orbs.forEach((o) => {
       const a = o.phase + tt * o.speed;
       const r = o.rad * (1 + 0.18 * Math.sin(tt * o.wob + o.phase));
@@ -811,8 +841,8 @@ const blob = (() => {
     const b = svg.getBoundingClientRect();
     let tx = CX, ty = CY;
     if (mouse.inside && b.width) {
-      tx = Math.max(-150, Math.min(1550, ((mouse.px - b.left) / b.width) * 1400));
-      ty = Math.max(-150, Math.min(670, ((mouse.py - b.top) / b.height) * 520));
+      tx = Math.max(-150, Math.min(vb.width + 150, ((mouse.px - b.left) / b.width) * vb.width));
+      ty = Math.max(-150, Math.min(vb.height + 150, ((mouse.py - b.top) / b.height) * vb.height));
     }
     chase.x += (tx - chase.x) * 0.06; chase.y += (ty - chase.y) * 0.06;
     put(chase.el, chase.x, chase.y, 62);
